@@ -2,7 +2,7 @@
 title: "APIs, MCP, and CLIs: Three Interfaces, Different Jobs"
 linkTitle: "APIs, MCP, and CLIs"
 date: 2026-07-07
-lastUpdated: 2026-07-07
+lastUpdated: 2026-12-01
 authors: ["Derek Leeds"]
 categories: [ai, agents]
 tags: [api, mcp, cli, ai-agents, automation, tools, primer]
@@ -164,7 +164,9 @@ The MCP architecture uses hosts, clients, and servers:
 - The **server** is the program exposing tools, resources, or prompts.
 
 Under the hood, MCP uses a JSON-RPC-based data layer and transports such as
-stdio for local servers or Streamable HTTP for remote servers.
+stdio for local servers or Streamable HTTP for remote servers. To see the actual
+requests and responses, read
+[What an MCP call actually looks like](/docs/ai/mcp-on-the-wire/).
 
 That sounds more complicated than it feels in practice.
 
@@ -223,10 +225,11 @@ monitor them, and review permissions.
 ## Tokens, cost, and why repeatability matters
 
 An API script can run without involving an LLM. A CLI command can run without
-involving an LLM. An MCP workflow usually exists because an AI application is in
-the loop.
+involving an LLM. So can an MCP call: the protocol is JSON over HTTP, and a
+script or `curl` can call an MCP server directly. Tokens are spent when an AI
+application sits in the loop, which is how most people use MCP.
 
-That means MCP workflows can spend tokens on:
+That means AI-driven MCP workflows can spend tokens on:
 
 - understanding the user request
 - choosing tools
@@ -348,6 +351,7 @@ its backing systems, and client/server capability refresh behavior.
 Primary references:
 
 - [Agent systems glossary](/docs/ai/agent-systems-glossary/)
+- [What an MCP call actually looks like](/docs/ai/mcp-on-the-wire/)
 - [Model Context Protocol introduction](https://modelcontextprotocol.io/introduction)
 - [MCP architecture overview](https://modelcontextprotocol.io/docs/learn/architecture)
 - [MCP server concepts](https://modelcontextprotocol.io/docs/learn/server-concepts)

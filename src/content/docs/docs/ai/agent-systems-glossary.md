@@ -2,7 +2,7 @@
 title: "Agent systems glossary: orchestration, memory, and MCP terms"
 linkTitle: "Agent systems glossary"
 date: 2026-08-19
-lastUpdated: 2026-08-19
+lastUpdated: 2026-12-01
 authors: ["Derek Leeds"]
 categories: [agents, architecture]
 tags: [openclaw, lcm, qmd, mcp, api, cli, memory]
@@ -118,6 +118,8 @@ The Model Context Protocol, or MCP, is a standard connection between an AI
 application and servers that expose tools, resources, or prompts. MCP defines
 how capabilities are described and called. It does not decide the agent's goal,
 provide orchestration by itself, or guarantee that a server's data is current.
+Remote MCP is JSON-RPC 2.0 sent over HTTP; see
+[What an MCP call actually looks like](/docs/ai/mcp-on-the-wire/).
 
 ## Where to continue
 

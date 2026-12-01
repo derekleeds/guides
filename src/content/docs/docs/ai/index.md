@@ -17,6 +17,7 @@ Start here if you need the concepts before the implementation details.
 - [What AI agents actually are](/docs/ai/what-ai-agents-actually-are/)
 - [Agent systems glossary](/docs/ai/agent-systems-glossary/)
 - [APIs, MCP, and CLIs](/docs/ai/apis-mcp-and-clis/)
+- [What an MCP call actually looks like](/docs/ai/mcp-on-the-wire/)
 - [Choosing a project method with Cynefin](/docs/ai/cynefin-project-management/)
 
 ## Recommended tools
