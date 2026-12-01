@@ -2,7 +2,7 @@
 title: "Set Up an Obsidian Vault for People and AI Agents"
 linkTitle: "Set up an agent-ready Obsidian vault"
 date: 2026-09-04
-lastUpdated: 2026-09-04
+lastUpdated: 2026-12-01
 authors: ["Derek Leeds"]
 categories: [ai, agents]
 tags: [ai, agents, obsidian, para, mcp, knowledge-management]
@@ -33,6 +33,8 @@ This guide sets up the smallest structure that works, then adds agent access in 
 1. direct file access;
 2. Obsidian's Local REST API plugin through REST or MCP; and
 3. Obsidian Hybrid Search through MCP.
+
+MCP, the [Model Context Protocol](https://modelcontextprotocol.io/), is a standard way for an agent to discover and call tools that another program provides. Here, that program is either Obsidian (through a plugin) or a search service.
 
 Stop at the first level that solves the real problem. More integration means more capability, but also more credentials, services, indexes, and failure modes.
 
@@ -202,6 +204,10 @@ This vault stores durable narrative knowledge in Obsidian-flavored Markdown.
 - Do not overwrite a note you have not read completely.
 - Do not treat archived notes or old observations as current truth.
 - Keep one writer per file during parallel agent work.
+- When the Local REST API is available, write through it with `ifMatch`.
+- Rename or move notes only through Obsidian or its API, so links are updated.
+- Never edit a region a script generates. Mark such regions with comments,
+  for example `<!-- generated:start -->` and `<!-- generated:end -->`.
 ```
 
 Add narrower `AGENTS.md` files only where a folder truly needs different rules. Do not copy the same policy into every directory; one maintained contract beats twelve drifting ones.
@@ -216,7 +222,7 @@ The [Agent Skills for Obsidian](https://github.com/kepano/obsidian-skills) proje
 
 Give the agent access only to the vault folder it needs. For a read-only pilot, grant read access and ask it to summarize known notes by exact path or text search. When writes are needed, require the read-before-write workflow from `AGENTS.md`.
 
-A local Hermes session can start from the vault root:
+The examples in this guide use [Hermes Agent](/docs/hermes/getting-started-hermes-agent/), an AI agent runtime that works from the terminal. Other agent harnesses have equivalent settings. A local Hermes session can start from the vault root:
 
 ```bash
 cd /path/to/your/vault
@@ -233,7 +239,22 @@ Useful first requests are deliberately boring:
 
 > Read the complete target note, add one dated verification section, then read the changed section back.
 
-Direct file access has the fewest moving parts and works when Obsidian is closed. Its weakness is retrieval: filename lookup and ordinary text search are less useful when the question and note use different words.
+Direct file access has the fewest moving parts and works when Obsidian is closed. It has two weaknesses:
+
+- **Retrieval.** Filename lookup and ordinary text search are less useful when the question and the note use different words.
+- **Renames.** Moving or renaming a note with the shell does not update the wikilinks that point to it, so other notes quietly break. Rename in Obsidian, or through the API in Level 2, which updates links for you.
+
+#### Structured questions without Obsidian running
+
+Many vault questions are counts or lists, such as "which projects are paused?" or "which partners use vendor X?". If your notes carry consistent frontmatter (the YAML block of properties at the top of a note), [Obsidian Bases](https://help.obsidian.md/bases) can answer them as saved table views. The [mdbasequery](https://github.com/intellectronica/mdbasequery) command-line tool runs the same `.base` queries from a shell, so an agent can use them at Level 1, with Obsidian closed:[8]
+
+```bash
+mdbasequery --dir /path/to/your/vault --include "1_Projects/**" \
+  --filter 'status == "paused"' \
+  --select file.name --select status --format md
+```
+
+Exact metadata queries like this one often beat full-text search. For example, they show at once when two notes have similar names but different properties, a mix-up that text search tends to hide.
 
 Do not give an agent the entire home directory because one vault happens to live inside it. Treat the working directory as context only; enforce scope with operating-system permissions, a container mount, or a filesystem tool limited to the vault or an even narrower subtree.
 
@@ -242,6 +263,14 @@ Do not give an agent the entire home directory because one vault happens to live
 **Best for:** live Obsidian-aware access, structured note operations, automation scripts, or agents that support remote MCP.
 
 Install [Local REST API with MCP](https://community.obsidian.md/plugins/obsidian-local-rest-api/) from Obsidian Community Plugins. The project exposes an authenticated HTTPS API and a built-in Streamable HTTP MCP server. It can read and write notes, patch specific headings or frontmatter, search the vault, inspect the active file, and execute Obsidian commands.[3][4]
+
+These are the main reasons to move up from Level 1:
+
+- **Safe writes.** Each read returns a version token. A write that passes it as `ifMatch` fails, rather than overwriting, if the note changed in the meantime.
+- **Targeted edits.** An agent can append under one heading or set one frontmatter field without rewriting the whole file.
+- **Metadata-aware search.** Queries can test frontmatter values, outgoing links, and backlinks from Obsidian's own index, not just text.
+- **Link-safe moves.** Renaming or moving a note through the API updates the links to it.
+- **Events.** A client can subscribe to vault events, such as a note being created or its frontmatter changing, as a filtered live stream.
 
 <Steps>
 
@@ -253,24 +282,28 @@ Install [Local REST API with MCP](https://community.obsidian.md/plugins/obsidian
 
 4. Keep the service bound to loopback unless you have designed a separate private access layer.
 
-5. Record the generated API key in your secrets manager, not in the vault.
+5. If more than one vault uses the plugin, give each vault its own ports. Every vault starts on the same defaults (27124 for HTTPS, 27123 for HTTP), so a second vault open at the same time cannot start its server until you change them.
 
-6. Trust the plugin's local certificate authority for `127.0.0.1`, or use another client-supported local TLS arrangement.
+6. Record the generated API key in your secrets manager, not in the vault.
 
-7. Test the status endpoint before granting write authority.
+7. Download the plugin's certificate authority from `https://127.0.0.1:27124/obsidian-local-rest-api.crt` and trust it in your operating system or client. The plugin generates this CA on first run, and it can only vouch for local names such as `127.0.0.1` and `localhost`.
+
+8. Test the status endpoint before granting write authority.
 
 </Steps>
 
-A basic REST health check is:
+A basic REST health check, using the downloaded certificate, is:
 
 ```bash
 curl --cacert /path/to/obsidian-local-rest-api.crt \
   https://127.0.0.1:27124/
 ```
 
+If a client cannot use a custom certificate authority, the plugin can also serve plain HTTP on port 27123 (**Settings → Local REST API → Enable HTTP server**). Traffic stays on the loopback interface, but it is unencrypted. That is still a better trade than turning off certificate validation in a client.[3]
+
 The authenticated REST endpoints are useful for deterministic scripts. The built-in MCP endpoint is useful when an AI agent needs to discover and select vault tools. That distinction is explained in [APIs, MCP, and CLIs: Three Interfaces, Different Jobs](/docs/ai/apis-mcp-and-clis/).
 
-Hermes can add the plugin as an HTTP MCP server without placing the token on the command line:
+The plugin's MCP server uses Streamable HTTP, the MCP transport for servers reached at a URL rather than started as a local process. Hermes can add the plugin as an HTTP MCP server without placing the token on the command line:
 
 ```bash
 hermes mcp add obsidian-live \
@@ -294,15 +327,22 @@ Project documentation:
 
 **Best for:** larger vaults, concept search, linked-note discovery, filtered retrieval, and agents that need strong read-oriented context.
 
-[Obsidian Hybrid Search](https://github.com/flowing-abyss/obsidian-hybrid-search) combines BM25 full-text search, semantic embeddings, fuzzy title and alias matching, metadata filters, links, and backlinks. It exposes the same retrieval engine through an Obsidian plugin, CLI, and MCP server.[5]
+[Obsidian Hybrid Search](https://github.com/flowing-abyss/obsidian-hybrid-search) combines several kinds of search:
 
-This level requires Node.js 20 or newer and `npx`. For a local Hermes evaluation using the project's default local embeddings, pin the reviewed package release rather than executing an unreviewed future `latest`:
+- BM25 full-text search, a standard ranking method for keyword matches;
+- semantic search over embeddings, which are numeric representations of meaning, so a query can find a note that uses different words;
+- fuzzy title and alias matching; and
+- metadata filters, links, and backlinks.
+
+It exposes the same retrieval engine through an Obsidian plugin, CLI, and MCP server.[5]
+
+This level requires Node.js 20 or newer and `npx`. For a local Hermes evaluation using the project's default local embeddings, pin a package release you have reviewed rather than running an unreviewed future `latest`. The project releases about weekly. The pin below was current when this guide was last reviewed (2026-12-01):
 
 ```bash
 hermes mcp add obsidian-search \
   --command npx \
   --env OBSIDIAN_VAULT_PATH=/path/to/your/vault \
-  --args -y -p obsidian-hybrid-search@0.15.2 obsidian-hybrid-search-mcp
+  --args -y -p obsidian-hybrid-search@0.17.9 obsidian-hybrid-search-mcp
 ```
 
 Then test it:
@@ -312,6 +352,8 @@ hermes mcp test obsidian-search
 ```
 
 On first use, the package and local embedding model may be downloaded. Review release notes and update the pin deliberately, persist the index on durable storage, and monitor index freshness.
+
+When several agents or MCP clients need search at once, the package can instead run as one long-lived HTTP server (`serve`, which binds to `127.0.0.1:3939` by default). Each client connects to that URL, so they share one index and one indexing process instead of starting their own.[5]
 
 Hybrid Search is intentionally strongest at discovery and reading. Its MCP tools cover search, read, reindex, and status rather than general note mutation.[5] That separates retrieval from mutation, but it does not make every indexed note safe to disclose: the `read` tool can fetch an indexed path directly.
 
@@ -327,7 +369,7 @@ Use this division instead:
 
 1. **Dispatcher:** reads the request, vault contract, and relevant indexes; decides which existing notes own the work.
 
-2. **Researchers:** use read-only file access or Hybrid Search to return paths, excerpts, sources, and conflicts.
+2. **Researchers:** use read-only file access or Hybrid Search to return paths, excerpts, sources, and conflicts. A shared Hybrid Search server gives every researcher the same index.
 
 3. **Specialists:** draft bounded changes for separate files or sections.
 
@@ -355,6 +397,8 @@ Before calling the vault agent-ready:
 - [ ] No credential appears in Markdown, prompts, shell history, or checked-in configuration.
 - [ ] A test write was read back exactly and found through the chosen search path.
 - [ ] Parallel workflows assign one writer per file.
+- [ ] Renames and moves go through Obsidian or its API, not the shell.
+- [ ] If you use Level 2, agents have a fallback for when Obsidian is not running.
 - [ ] Archived notes are clearly historical.
 
 ## Recommended adoption path
@@ -384,3 +428,4 @@ For the conceptual role of Obsidian in an agent stack, continue with [Use Obsidi
 - [5] [Obsidian Hybrid Search — GitHub](https://github.com/flowing-abyss/obsidian-hybrid-search)
 - [6] [MCP — Hermes Agent documentation](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp)
 - [7] [Agent Skills for Obsidian — GitHub](https://github.com/kepano/obsidian-skills)
+- [8] [mdbasequery — GitHub](https://github.com/intellectronica/mdbasequery)
