@@ -54,6 +54,16 @@ Before publishing:
 
 Do not commit, push, or open a pull request unless the user explicitly authorizes that Git action.
 
+## After merge: vault reference copies
+
+Published guides also have reference copies in a private Obsidian vault. Those copies follow the vault's own `AGENTS.md`, and this repository stays the canonical source. After a merged change is live, update the reference copy only when the user asks.
+
+That vault's instructions call for a targeted search reindex after each write. Some agent sessions reach the vault only through the Obsidian Local REST API MCP and have no reindex tool. In those sessions:
+
+- verify the write by reading the changed section back exactly;
+- confirm Obsidian's own search finds a distinctive word from the change. It matches words, so version strings and other punctuated tokens such as `@0.17.9` can return nothing even when the text is present; and
+- state in the closeout that no targeted reindex ran.
+
 ## Visual contract
 
 Read `DESIGN.md` before visual or component work. Keep it aligned with implementation changes and validate it with `npx -y @google/design.md@0.4.0 lint DESIGN.md`.
