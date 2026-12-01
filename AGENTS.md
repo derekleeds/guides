@@ -58,7 +58,13 @@ Do not commit, push, or open a pull request unless the user explicitly authorize
 
 Published guides also have reference copies in a private Obsidian vault. Those copies follow the vault's own `AGENTS.md`, and this repository stays the canonical source. After a merged change is live, update the reference copy only when the user asks.
 
-That vault's instructions call for a targeted search reindex after each write. Some agent sessions reach the vault only through the Obsidian Local REST API MCP and have no reindex tool. In those sessions:
+That vault's instructions call for a targeted search reindex after each write. The vault has a shared Obsidian Hybrid Search server for this. Its private address is in the vault's `AGENTS.md`, and it may already be connected as an MCP server in your session.
+
+- Use its `reindex` tool on each changed path, then confirm with a scoped `search` for a distinctive phrase from the change.
+- A `reindex` result of `"skipped"` means the server's file watcher has already indexed the unchanged file. It is not a failure.
+- Do not copy the server's address into this repository, which is mirrored publicly.
+
+If the server is unreachable and the session reaches the vault only through the Obsidian Local REST API MCP:
 
 - verify the write by reading the changed section back exactly;
 - confirm Obsidian's own search finds a distinctive word from the change. It matches words, so version strings and other punctuated tokens such as `@0.17.9` can return nothing even when the text is present; and
